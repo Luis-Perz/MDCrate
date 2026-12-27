@@ -1,0 +1,6 @@
+@MDCrate_HostAddress = http://localhost:5053
+
+GET {{MDCrate_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
