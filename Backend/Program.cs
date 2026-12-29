@@ -25,7 +25,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
     options.SlidingExpiration = true;
-    options.LoginPath = "/api/auth/login"; // API-only: no redirect pages
+    options.LoginPath = "/api/auth/login";
 });
 
 builder.Services.Configure<IdentityOptions>(options =>
@@ -78,8 +78,31 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+var clientPath = Path.Combine(app.Environment.ContentRootPath, "client", "dist");
+if (!app.Environment.IsDevelopment() && Directory.Exists(clientPath))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+if (!app.Environment.IsDevelopment() && Directory.Exists(clientPath))
+{
+    app.MapFallback("/api/{*path}", (string path) =>
+    {
+        app.Logger.LogWarning("Unknown API endpoint: /api/{Path}", path);
+        return Results.NotFound(new { message = $"Unknown endpoint: /api/{path}" });
+    });
+
+    app.MapFallback(context =>
+    {
+        context.Response.Redirect("/index.html");
+        return Task.CompletedTask;
+    });
+}
 
 app.Run();
