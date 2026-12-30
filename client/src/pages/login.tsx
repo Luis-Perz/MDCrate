@@ -1,6 +1,7 @@
-import {useState, type SubmitEvent} from "react";
+import {useEffect, useState, type SubmitEvent} from "react";
 import { useNavigate } from "react-router";
 import {authApi} from "../api/authApi";
+import {ApiError} from "../api/clientNotesApi";
 import {usePageTitle} from "../usePageTitle";
 import "../css/login.css"
 
@@ -10,9 +11,20 @@ export default function LoginPage() {
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [error, setError] = useState<string |null>(null);
+    // 4.2: null = still loading, or the server couldn't be reached; in both
+    // cases we show the button and let the server reject the attempt.
+    const [registrationAllowed, setRegistrationAllowed] = useState<boolean | null>(null);
     const navigate = useNavigate();
 
     usePageTitle(mode === "login" ? "Log in" : "Sign up");
+
+    useEffect(() => {
+        let cancelled = false;
+        authApi.registrationStatus()
+            .then((res) => { if (!cancelled) setRegistrationAllowed(res.allowed); })
+            .catch((err) => console.error("Could not check registration status:", err));
+        return () => { cancelled = true; };
+    }, []);
 
     const switchMode = () => {
         setMode(mode === "login" ? "signup" : "login");
@@ -40,15 +52,21 @@ export default function LoginPage() {
                 }
                 try {
                     await authApi.register(trimmedUsername, password);
-                } catch {
-                    setError("Could not create the account. Check the username and password rules.");
+                } catch (err) {
+                    setError(err instanceof ApiError && err.messages.length > 0
+                        ? err.messages.join(" ")
+                        : "Could not create the account. Try again.");
                     return;
                 }
             }
             navigate("/home");
         }catch(err){
             console.error("Login failed:", err);
-            setError("Login failed. Check your username and password.");
+            const status = err instanceof ApiError ? err.status : 0;
+            setError(
+                status === 401 ? "Wrong username or password, or the account is temporarily locked."
+                : status === 429 ? "Too many attempts. Wait a few minutes and try again."
+                : "Couldn't reach the server. Try again.");
         }
     };
 
@@ -74,9 +92,11 @@ export default function LoginPage() {
                     <button className="login-btn" type="submit">
                         {isSignup ? "Create account" : "Log In"}
                     </button>
-                    <button className="login-switch" type="button" onClick={switchMode}>
-                        {isSignup ? "Already have an account? Log in" : "Create an account"}
-                    </button>
+                    {(registrationAllowed !== false) && (
+                        <button className="login-switch" type="button" onClick={switchMode}>
+                            {isSignup ? "Already have an account? Log in" : "Create an account"}
+                        </button>
+                    )}
                 </div>
             </form>
         </section>

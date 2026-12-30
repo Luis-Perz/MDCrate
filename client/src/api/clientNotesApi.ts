@@ -18,6 +18,30 @@ export interface User {
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+export class ApiError extends Error {
+    readonly status: number;
+    readonly messages: string[];
+
+    constructor(status: number, messages: string[]) {
+        super(messages[0] ?? `Request failed (${status})`);
+        this.status = status;
+        this.messages = messages;
+    }
+}
+
+async function readErrors(res: Response): Promise<string[]> {
+    const text = await res.text();
+    try {
+        const body = JSON.parse(text);
+        if (Array.isArray(body?.errors)) return body.errors;
+        // [ApiController] validation errors: { errors: { Field: ["..."] } }
+        if (body?.errors) return Object.values(body.errors).flat() as string[];
+        return typeof body === "string" ? [body] : [];
+    } catch {
+        return text ? [text] : [];
+    }
+}
+
 export async function request<T>(path:string, options:RequestInit = {}): Promise<T>{
     // Headers must be applied LAST so they are not overwritten by ...options.
     // Every mutating request carries the X-XSRF-TOKEN header (double-submit);
@@ -32,19 +56,20 @@ export async function request<T>(path:string, options:RequestInit = {}): Promise
         ...options,
         headers,
     });
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText} on ${path}`);
+    if (!res.ok) throw new ApiError(res.status, await readErrors(res));
     return res.status === 204 ? (undefined as T) : res.json();
 }
 
 
 export const NotesApi = {
-    list: (tag?: string, q?: string) => {
+    list: (tag?: string, q?: string, signal?: AbortSignal) => {
         const params = new URLSearchParams();
         if (tag) params.set("tag", tag);
         if (q) params.set("q", q);
         const qs = params.toString();
-        return request<Note[]>(`/api/notes${qs ? `?${qs}` : ""}`);
+        return request<Note[]>(`/api/notes${qs ? `?${qs}` : ""}`, { signal });
     },
+    count: () => request<number>("/api/notes/count"),
     get: (id: number) => request<Note>(`/api/notes/${id}`),
     getContent: (id: number) => request<NoteContent>(`/api/notes/${id}/content`),
     create: (note: { title: string; description?: string; content: string; tags?: string[] }) =>

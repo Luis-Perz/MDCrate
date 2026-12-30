@@ -1,8 +1,10 @@
-using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using MDCrate.DataModels.Data;
 using MDCrate.Services;
 
@@ -18,6 +20,7 @@ builder.Services
 
 builder.Services
     .AddIdentityCore<IdentityUser>()
+    .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
@@ -41,51 +44,37 @@ builder.Services.AddAntiforgery(options =>
 {
     // The SPA reads the XSRF-TOKEN cookie and echoes it back in the
     // X-XSRF-TOKEN header on every mutating request (double-submit pattern).
-    // The seeding middleware above is what actually sets this cookie.
-    options.Cookie.Name = "XSRF-TOKEN";
-    options.Cookie.HttpOnly = false;   // JS must be able to read it
+    // The middleware after UseAuthentication() is what actually sets this cookie.
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.HeaderName = "X-XSRF-TOKEN";
 });
+// 4.1: keep the data-protection keys on disk. Without them every restart (or
+// container recreation) invalidates all sign-in cookies. The path comes from
+// config so it works both inside Docker (/data/keys) and in development.
+// Keep this folder private — the keys can be used to forge logins.
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(
+        builder.Configuration["DataProtection:KeyPath"] ?? "keys"));
+
 builder.Services.AddAuthorization();
 
 // Rate limiting: a tight policy for credential endpoints and a looser one for
 // note creation. Applied per-endpoint below, so ordinary browsing is never
 // throttled.
-var rateLimiting = builder.Services.AddRateLimiter(options =>
+builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    // Login: 5 attempts per username AND per IP per 5-minute window.
+    // Per IP. Identity's lockout already limits attempts per account.
     options.AddPolicy("login", httpContext =>
-    {
-        string? username = null;
-        try
-        {
-            using var payload = JsonDocument.Parse(httpContext.Request.Body);
-            if (payload.RootElement.TryGetProperty("username", out var name))
-                username = name.GetString()?.Trim();
-        }
-        catch
-        {
-            // Unparseable body: partition by IP only; validation fails later anyway.
-        }
-
-        // Re-readable so model binding can still see the body.
-        httpContext.Request.EnableBuffering();
-
-        var partition = string.IsNullOrEmpty(username)
-            ? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
-            : $"user:{username.ToLowerInvariant()}";
-
-        return RateLimitPartition.GetFixedWindowLimiter(partition, _ =>
-            new FixedWindowRateLimiterOptions
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 5,
+                PermitLimit = 20,
                 Window = TimeSpan.FromMinutes(5),
                 QueueLimit = 0,
-            });
-    });
+            }));
 
     // Registration: 5 new accounts per IP per 10 minutes.
     options.AddPolicy("register", httpContext =>
@@ -117,35 +106,52 @@ var rateLimiting = builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddSingleton<MarkdownNotes>();
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-    var config = app.Configuration;
+    var services = scope.ServiceProvider;
 
-    if (!await userManager.Users.AnyAsync())
+    // From 1.3: create or update the database on startup, so a fresh install
+    // doesn't crash with "no such table: AspNetUsers".
+    await services.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+
+    var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+
+    if (!await roleManager.RoleExistsAsync("Admin"))
+        await roleManager.CreateAsync(new IdentityRole("Admin"));
+
+    if ((await userManager.GetUsersInRoleAsync("Admin")).Count == 0)
     {
-        var username = config["Notes:AdminUsername"];
-        var password = config["Notes:AdminPassword"];
+        var username = app.Configuration["Notes:AdminUsername"];
+        var password = app.Configuration["Notes:AdminPassword"];
 
-        if (!string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            app.Logger.LogWarning("No admin exists. Set Notes:AdminUsername and Notes:AdminPassword, then restart.");
+        }
+        else if (await userManager.FindByNameAsync(username) is not null)
+        {
+            // Never promote an account someone else may have registered.
+            app.Logger.LogError("Can't create admin '{Username}': that name is already registered.", username);
+        }
+        else
         {
             var admin = new IdentityUser { UserName = username, Email = $"{username}@localhost" };
             var result = await userManager.CreateAsync(admin, password);
             if (result.Succeeded)
-                app.Logger.LogInformation("Created first-run admin account '{Username}'.", username);
+                result = await userManager.AddToRoleAsync(admin, "Admin");
+
+            if (result.Succeeded)
+                app.Logger.LogInformation("Created admin account '{Username}'.", username);
             else
-                app.Logger.LogError("First-run admin creation failed: {Errors}",
+                app.Logger.LogError("Admin creation failed: {Errors}",
                     string.Join("; ", result.Errors.Select(e => e.Description)));
-        }
-        else
-        {
-            app.Logger.LogWarning("No users exist and Notes:AdminUsername/Password are not set. " +
-                                  "Set them (user-secrets or env vars) and restart to create the admin.");
         }
     }
 }
@@ -160,30 +166,30 @@ app.UseHttpsRedirection();
 var clientPath = Path.Combine(app.Environment.ContentRootPath, "client", "dist");
 if (!app.Environment.IsDevelopment() && Directory.Exists(clientPath))
 {
-    app.UseDefaultFiles();
-    app.UseStaticFiles();
+    var clientFiles = new PhysicalFileProvider(clientPath);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = clientFiles });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = clientFiles });
 }
 
-// Seed the CSRF cookie on every GET, ahead of the endpoint middleware. ASP.NET
-// Core only writes the anti-request cookie when a token is explicitly requested,
-// so without this the SPA would never find XSRF-TOKEN to read back.
-// GetAndStoreTokens writes the cookie itself, using the AntiforgeryOptions
-// configured above (name XSRF-TOKEN, HttpOnly=false, SameSite=Lax).
-// GETs are not themselves validated (CSRF only concerns state-changing
-// requests); the antiforgery rules below check the echoed header on
-// POST/PUT/DELETE.
+app.UseAuthentication();
+
+// Seed the CSRF cookie on every GET. The token is tied to the signed-in user,
+// so this runs after UseAuthentication(). The SPA reads the cookie and echoes
+// it back in the X-XSRF-TOKEN header on mutating requests.
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsGet(context.Request.Method))
     {
-        context.RequestServices
+        var tokens = context.RequestServices
             .GetRequiredService<IAntiforgery>()
             .GetAndStoreTokens(context);
+
+        context.Response.Cookies.Append("XSRF-TOKEN", tokens.RequestToken!,
+            new CookieOptions { HttpOnly = false, SameSite = SameSiteMode.Lax });
     }
     await next();
 });
 
-app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
@@ -202,10 +208,9 @@ if (!app.Environment.IsDevelopment() && Directory.Exists(clientPath))
         return Results.NotFound(new { message = $"Unknown endpoint: /api/{path}" });
     });
 
-    app.MapFallback(context =>
+    app.MapFallbackToFile("index.html", new StaticFileOptions
     {
-        context.Response.Redirect("/index.html");
-        return Task.CompletedTask;
+        FileProvider = new PhysicalFileProvider(clientPath)
     });
 }
 

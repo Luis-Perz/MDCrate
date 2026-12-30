@@ -11,6 +11,9 @@ export const authApi = {
             method: "POST",
             body: JSON.stringify({username, password}),
         }),
+    // 4.2: whether new sign-ups are enabled on the server.
+    registrationStatus: () =>
+        request<{allowed: boolean}>("/api/auth/registration-status"),
     logout: () =>
         request<void>("/api/auth/logout", {method: "POST"}),
     me: () => request<User & {isAdmin: boolean}>("/api/auth/me"),

@@ -21,6 +21,9 @@ dist/
 .env
 appsettings.*.Local.json
 
+# Data protection keys (can be used to forge logins)
+/Backend/keys/
+
 # IDE
 .idea/
 .vs/

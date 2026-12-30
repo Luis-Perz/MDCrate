@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MDCrate.DataModels.Models;
 
 namespace MDCrate.DataModels.Data;
@@ -14,6 +15,12 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
+
+    // 4.3: SQLite drops the UTC marker, so DateTime values come back with
+    // DateTimeKind.Unspecified and the browser reads them as local time.
+    // Tag every DateTime as UTC on the way out. No migration needed.
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>
+        builder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,3 +51,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
             .HasIndex(n => n.OwnerId);
     }
 }
+
+public class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+    v => v,
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

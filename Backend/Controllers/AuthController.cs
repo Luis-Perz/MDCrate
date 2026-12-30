@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -57,7 +56,7 @@ public class AuthController : ControllerBase
             user, request.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (result.Succeeded)
-            return Ok(new { message = "Signed in", isAdmin = IsConfiguredAdmin(user.UserName) });
+            return Ok(new { message = "Signed in", isAdmin = await _userManager.IsInRoleAsync(user, "Admin") });
 
         if (result.IsLockedOut)
             return Unauthorized("Account temporarily locked. Try again later.");
@@ -72,6 +71,11 @@ public class AuthController : ControllerBase
     [EnableRateLimiting("register")]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        // 4.2: registration is off unless explicitly enabled.
+        if (!_config.GetValue("Notes:AllowRegistration", false))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { errors = new[] { "Registration is turned off." } });
+
         var username = request.Username?.Trim();
 
         // If the first-run admin exists, don't let anyone else create it or a
@@ -98,6 +102,18 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Account created", isAdmin = false });
     }
 
+    // 4.2: lets the frontend know whether to show the "Create an account"
+    // button. Anonymous, antiforgery-exempt (it runs on GETs with no session),
+    // and rate-limited like login since it's a public endpoint.
+    [HttpGet("registration-status")]
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("login")]
+    public IActionResult RegistrationStatus()
+    {
+        return Ok(new { allowed = _config.GetValue("Notes:AllowRegistration", false) });
+    }
+
     [HttpPost("logout")]
     [AllowAnonymous]
     public async Task<IActionResult> Logout()
@@ -114,7 +130,7 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             username = _userManager.GetUserName(User),
-            isAdmin = IsConfiguredAdmin(_userManager.GetUserName(User)),
+            isAdmin = User.IsInRole("Admin"),
         });
     }
 
@@ -133,21 +149,22 @@ public class AuthController : ControllerBase
         if (!result.Succeeded)
             return BadRequest(new { errors = result.Errors.Select(e => e.Description).ToArray() });
 
+        // 2.5: changing the password invalidates the current session by default;
+        // refresh the sign-in cookie so the user stays signed in.
+        await _signInManager.RefreshSignInAsync(user);
+
         return Ok(new { message = "Password changed" });
     }
 
     // GET /api/auth/users — admin only; list non-admin accounts
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     [HttpGet("users")]
     public async Task<IActionResult> Users()
     {
-        if (!IsAdmin(User))
-            return Forbid();
-
-        var adminUsername = AdminUsername;
+        var adminIds = (await _userManager.GetUsersInRoleAsync("Admin")).Select(u => u.Id).ToList();
 
         var users = await _userManager.Users
-            .Where(u => u.UserName != adminUsername)
+            .Where(u => !adminIds.Contains(u.Id))
             .OrderBy(u => u.UserName)
             .Select(u => new { username = u.UserName })
             .ToListAsync();
@@ -156,25 +173,16 @@ public class AuthController : ControllerBase
     }
 
     // POST /api/auth/users/reset-password — admin only; set a new password for another account
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     [HttpPost("users/reset-password")]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
     {
-        if (!IsAdmin(User))
-            return Forbid();
-
-        if (request.Username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase))
-            return BadRequest(new
-            {
-                errors = new[]
-                {
-                    "The admin account's password can't be reset here. Sign in as the admin and use 'Change password'."
-                }
-            });
-
         var user = await _userManager.FindByNameAsync(request.Username);
         if (user is null)
             return NotFound(new { errors = new[] { "User not found." } });
+
+        if (await _userManager.IsInRoleAsync(user, "Admin"))
+            return BadRequest(new { errors = new[] { "Admins must use 'Change password'." } });
 
         // Generate a real reset token (no email needed) and use it to set the new password.
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -192,14 +200,4 @@ public class AuthController : ControllerBase
     // --- helpers ---
 
     private string? AdminUsername => _config["Notes:AdminUsername"];
-
-    private bool IsConfiguredAdmin(string? username) =>
-        !string.IsNullOrEmpty(AdminUsername) &&
-        username?.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase) == true;
-
-    private bool IsAdmin(ClaimsPrincipal principal)
-    {
-        var username = _userManager.GetUserName(principal);
-        return IsConfiguredAdmin(username);
-    }
 }

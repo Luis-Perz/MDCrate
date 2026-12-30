@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { NotesApi, type Note } from "../api/clientNotesApi";
 import ConfirmDialog from "./ConfirmDialog";
 import { tagColor } from "../utils/tagColor";
@@ -19,6 +19,8 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
     const [notes, setNotes] = useState<Note[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     const [showCreate, setShowCreate] = useState(false);
     const [title, setTitle] = useState("");
@@ -39,19 +41,26 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
         return () => clearTimeout(timer);
     }, [search]);
 
-    const loadNotes = useCallback(() => {
+    const loadNotes = useCallback((signal?: AbortSignal) => {
         setLoading(true);
-        NotesApi.list(activeTag ?? undefined, debouncedSearch || undefined)
+        NotesApi.list(activeTag ?? undefined, debouncedSearch || undefined, signal)
             .then((data) => {
+                if (signal?.aborted) return;
                 setNotes(data);
                 setError(null);
             })
-            .catch((err) => setError(String(err)))
-            .finally(() => setLoading(false));
+            .catch((err) => {
+                if (!signal?.aborted) setError(String(err));
+            })
+            .finally(() => {
+                if (!signal?.aborted) setLoading(false);
+            });
     }, [activeTag, debouncedSearch]);
 
     useEffect(() => {
-        loadNotes();
+        const controller = new AbortController();
+        loadNotes(controller.signal);
+        return () => controller.abort();
     }, [loadNotes]);
 
     useEffect(() => {
@@ -61,6 +70,7 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
     const createNote = async (e: FormEvent) => {
         e.preventDefault();
         setSaving(true);
+        setFormError(null);
         try {
             await NotesApi.create({
                 title,
@@ -77,7 +87,7 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
             onNotesChanged();
         } catch (err) {
             console.error("Create failed:", err);
-            setError("Failed to create note.");
+            setFormError("Couldn't save the note. Your text is still here, so try again.");
         } finally {
             setSaving(false);
         }
@@ -86,6 +96,7 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
     const deleteNote = async () => {
         if (!pendingDelete) return;
         setDeleting(true);
+        setDeleteError(null);
         try {
             await NotesApi.remove(pendingDelete.id);
             setNotes((prev) => prev.filter((n) => n.id !== pendingDelete.id));
@@ -93,7 +104,8 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
             onNotesChanged();
         } catch (err) {
             console.error("Delete failed:", err);
-            setError("Failed to delete note.");
+            setDeleteError("Couldn't delete the note. Try again.");
+            setPendingDelete(null);
         } finally {
             setDeleting(false);
         }
@@ -150,6 +162,10 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                 </form>
             )}
 
+            {formError && <p className="note-error" role="alert">{formError}</p>}
+
+            {deleteError && <p className="note-error" role="alert">{deleteError}</p>}
+
             {notes.length === 0 ? (
                 <p className="note-status">
                     {search || activeTag
@@ -164,7 +180,9 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                             {group.items.map((note) => (
                                 <li key={note.id} className="note-row" onClick={() => navigate(`/notes/${note.id}`)}>
                                     <div className="note-row-main">
-                                        <h2 className="note-title">{note.title}</h2>
+                                        <h2 className="note-title">
+                                            <Link to={`/notes/${note.id}`} onClick={(e) => e.stopPropagation()}>{note.title}</Link>
+                                        </h2>
                                         {note.description && (
                                             <p className="note-description">{note.description}</p>
                                         )}

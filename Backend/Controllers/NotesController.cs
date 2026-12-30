@@ -163,6 +163,15 @@ public class NotesController : ControllerBase
         return NoContent();
     }
 
+    // GET /api/notes/count — just the number of notes the user owns, for the sidebar.
+    // CountAsync sends a COUNT query instead of loading every note.
+    [HttpGet("count")]
+    public async Task<ActionResult<int>> Count(CancellationToken ct)
+    {
+        var userId = CurrentUserId;
+        return await _db.Notes.CountAsync(n => n.OwnerId == userId, ct);
+    }
+
     // GET /api/notes/tags — this user's tags with note counts, for the sidebar
     [HttpGet("tags")]
     public async Task<ActionResult<List<TagResponse>>> Tags(CancellationToken ct)

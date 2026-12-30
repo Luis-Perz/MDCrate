@@ -27,8 +27,8 @@ export default function SideBar({ activeTag, onTagClick, open, onClose, refreshS
         NotesApi.tags()
             .then((t) => setTags(t.map((tag) => ({ name: tag.name, count: tag.count }))))
             .catch((err) => console.error("Failed to load tags:", err));
-        NotesApi.list()
-            .then((notes) => setNoteCount(notes.length))
+        NotesApi.count()
+            .then((count) => setNoteCount(count))
             .catch((err) => console.error("Failed to load note count:", err));
     }, [refreshSignal]);
 
@@ -42,9 +42,14 @@ export default function SideBar({ activeTag, onTagClick, open, onClose, refreshS
         return () => window.removeEventListener("keydown", onKey);
     }, [open, onClose]);
 
-    const logOut = () => {
-        authApi.logout();
-        navigate("/");
+    const logOut = async () => {
+        try {
+            await authApi.logout();
+            navigate("/");
+        } catch (err) {
+            console.error("Logout failed:", err);
+            alert("Couldn't log you out. Check your connection and try again.");
+        }
     };
 
     return (
