@@ -174,6 +174,45 @@
     transition: background-color 9999s ease-in-out 0s;
 }
 
+.markdown-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.markdown-editor-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.add-image-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--md-text-muted);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--md-text);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.add-image-btn:hover:not(:disabled) {
+    border-color: var(--md-action);
+    color: var(--md-text-h);
+}
+
+.add-image-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.markdown-editor-tools .note-error {
+    margin: 0;
+    font-size: 13px;
+}
+
 .create-note-actions {
     display: flex;
     gap: 8px;

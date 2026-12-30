@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
-import { marked } from "marked";
+import { marked, type Token } from "marked";
 import DOMPurify from "dompurify";
 import { NotesApi, ApiError, type NoteContent } from "../api/clientNotesApi";
 import ConfirmDialog from "../components/ConfirmDialog";
+import MarkdownEditor from "../components/MarkdownEditor";
 import UnsavedChangesGuard from "../components/UnsavedChangesGuard";
 import { tagColor } from "../utils/tagColor";
 import { usePageTitle } from "../usePageTitle";
 import "../css/note.css";
+
+// Notes link to uploaded images as images/<name>. The app serves them from /api/images.
+const pointToUploads = (token: Token) => {
+    if (token.type === "image" && /^images\/[0-9a-f]{16}\.(jpg|png|gif|webp)$/.test(token.href)) {
+        token.href = `/api/${token.href}`;
+    }
+};
 
 export default function NotePage() {
     const { id } = useParams();
@@ -25,6 +33,7 @@ export default function NotePage() {
     const [tags, setTags] = useState("");
     const [content, setContent] = useState("");
     const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
 
     const dirty = editing && note !== null && (
@@ -70,7 +79,7 @@ export default function NotePage() {
 
     const renderedMarkdown = useMemo(() => {
         if (!note?.content) return "";
-        const rawHtml = marked.parse(note.content, { async: false });
+        const rawHtml = marked.parse(note.content, { async: false, walkTokens: pointToUploads });
         return DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } });
     }, [note?.content]);
 
@@ -162,15 +171,9 @@ export default function NotePage() {
                             onChange={(e) => setTags(e.target.value)}
                             aria-label="Note tags"
                         />
-                        <textarea
-                            placeholder="Write your note in Markdown…"
-                            value={content}
-                            onChange={(e) => setContent(e.target.value)}
-                            rows={16}
-                            aria-label="Note content"
-                        />
+                        <MarkdownEditor value={content} onChange={setContent} rows={16} onUploadingChange={setUploading} />
                         <div className="create-note-actions">
-                            <button type="submit" disabled={saving}>
+                            <button type="submit" disabled={saving || uploading}>
                                 {saving ? "Saving…" : "Save changes"}
                             </button>
                             <button type="button" className="cancel-btn" onClick={() => (dirty ? setConfirmDiscard(true) : stopEditing())}>

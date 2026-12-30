@@ -15,6 +15,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
+    public DbSet<NoteImage> Images => Set<NoteImage>();
 
     // 4.3: SQLite drops the UTC marker, so DateTime values come back with
     // DateTimeKind.Unspecified and the browser reads them as local time.
@@ -49,6 +50,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         
         modelBuilder.Entity<Note>()
             .HasIndex(n => n.OwnerId);
+
+        modelBuilder.Entity<NoteImage>()
+            .HasIndex(i => i.FileName)
+            .IsUnique();
     }
 }
 

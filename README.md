@@ -7,6 +7,7 @@ A self-hosted Markdown notes app. Write and organize notes in your browser, and 
 ## Features
 
 - Notes are saved as Markdown files, so you can read or back them up without MDCrate
+- Images: add photos and screenshots to a note, stored alongside your notes
 - Tags, plus search across titles and descriptions
 - Separate accounts, each with private notes
 - An admin who can reset other users' passwords
@@ -54,7 +55,7 @@ Set these in `Backend/appsettings.json`, with user secrets, or as environment va
 | `ConnectionStrings:DefaultConnection` | SQLite database location | `Data Source=mdcrate.db` |
 | `DataProtection:KeyPath` | Folder for the keys that protect login cookies. Keep it private. | `keys` |
 
-To back up MDCrate, stop the app and copy the notes folder and the database together. The database holds titles, tags and accounts, and the notes folder holds the text.
+To back up MDCrate, stop the app and copy the notes folder and the database together. The database holds titles, tags and accounts, and the notes folder holds the text and images.
 
 ## Tests
 

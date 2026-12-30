@@ -21,6 +21,20 @@ public class Note
     public DateTime Modified { get; set; }
     public List<NoteTag> Tags { get; set; } = new();
 }
+/// <summary>Records who uploaded an image, so only they can see it.</summary>
+public class NoteImage
+{
+    public int Id { get; set; }
+
+    [MaxLength(128)]
+    public required string OwnerId { get; set; }
+
+    [MaxLength(64)]
+    public required string FileName { get; set; }
+
+    public DateTime Created { get; set; }
+}
+
 public class NoteTag
 {
     public int NoteId { get; set; }

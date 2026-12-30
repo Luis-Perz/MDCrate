@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { NotesApi, ApiError, type Note } from "../api/clientNotesApi";
 import ConfirmDialog from "./ConfirmDialog";
+import MarkdownEditor from "./MarkdownEditor";
 import UnsavedChangesGuard from "./UnsavedChangesGuard";
 import { tagColor } from "../utils/tagColor";
 import { groupByDate, listDate } from "../utils/dateGroups";
@@ -29,6 +30,7 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
     const [tags, setTags] = useState("");
     const [content, setContent] = useState("");
     const [saving, setSaving] = useState(false);
+    const [uploading, setUploading] = useState(false);
 
     // Note pending deletion, shown in the confirm dialog.
     const [pendingDelete, setPendingDelete] = useState<Note | null>(null);
@@ -150,16 +152,10 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                         onChange={(e) => setTags(e.target.value)}
                         aria-label="Note tags"
                     />
-                    <textarea
-                        placeholder="Write your note in Markdown…"
-                        value={content}
-                        onChange={(e) => setContent(e.target.value)}
-                        rows={6}
-                        aria-label="Note content"
-                    />
+                    <MarkdownEditor value={content} onChange={setContent} rows={6} onUploadingChange={setUploading} />
                     {formError && <p className="note-error" role="alert">{formError}</p>}
                     <div className="create-note-actions">
-                        <button type="submit" disabled={saving}>
+                        <button type="submit" disabled={saving || uploading}>
                             {saving ? "Saving…" : "Create note"}
                         </button>
                         <button type="button" className="cancel-btn" onClick={() => { setShowCreate(false); setFormError(null); }}>

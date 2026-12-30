@@ -17,12 +17,14 @@ public class NotesController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly MarkdownNotes _storage;
+    private readonly ImageStore _images;
     private readonly UserManager<IdentityUser> _users;
 
-    public NotesController(AppDbContext db, MarkdownNotes storage, UserManager<IdentityUser> users)
+    public NotesController(AppDbContext db, MarkdownNotes storage, ImageStore images, UserManager<IdentityUser> users)
     {
         _db = db;
         _storage = storage;
+        _images = images;
         _users = users;
     }
 
@@ -159,17 +161,25 @@ public class NotesController : ControllerBase
         return NoContent();
     }
 
-    // DELETE /api/notes/{id} — removes DB row (cascades tag links) and the .md file
+    // DELETE /api/notes/{id} — removes DB row (cascades tag links), the .md file
+    // and any images only this note used
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var note = await FindOwned(id, ct);
         if (note is null) return NotFound();
 
+        var path = _storage.FullPath(note.FileName);
+        var links = System.IO.File.Exists(path)
+            ? ImageStore.FindLinks(await _storage.ReadAsync(path, ct))
+            : [];
+
         // Row first: if the database fails, the note is still intact.
         _db.Notes.Remove(note);
         await _db.SaveChangesAsync(ct);
-        _storage.Delete(_storage.FullPath(note.FileName));
+        _storage.Delete(path);
+
+        await DeleteUnusedImagesAsync(links);
         return NoContent();
     }
 
@@ -204,6 +214,27 @@ public class NotesController : ControllerBase
         await _db.Notes
             .Include(n => n.Tags).ThenInclude(nt => nt.Tag)
             .FirstOrDefaultAsync(n => n.Id == id && n.OwnerId == CurrentUserId, ct);
+
+    // Delete these images, except any that the user's other notes still link to.
+    private async Task DeleteUnusedImagesAsync(HashSet<string> names)
+    {
+        if (names.Count == 0) return;
+
+        var userId = CurrentUserId;
+        var otherNotes = await _db.Notes.Where(n => n.OwnerId == userId).Select(n => n.FileName).ToListAsync();
+        foreach (var fileName in otherNotes)
+        {
+            var path = _storage.FullPath(fileName);
+            if (!System.IO.File.Exists(path)) return; // can't tell what it uses, so keep everything
+            names.ExceptWith(ImageStore.FindLinks(await _storage.ReadAsync(path)));
+        }
+
+        var unused = await _db.Images.Where(i => i.OwnerId == userId && names.Contains(i.FileName)).ToListAsync();
+        _db.Images.RemoveRange(unused);
+        await _db.SaveChangesAsync();
+        foreach (var image in unused)
+            System.IO.File.Delete(_images.FullPath(image.FileName));
+    }
 
     // Replace the note's tag set with the given names, creating missing tags.
     //

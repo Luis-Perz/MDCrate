@@ -95,9 +95,25 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             });
     });
+
+    options.AddPolicy("upload-image", httpContext =>
+    {
+        var key = httpContext.User.Identity?.IsAuthenticated == true
+            ? $"user:{httpContext.User.Identity.Name}"
+            : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ =>
+            new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            });
+    });
 });
 
 builder.Services.AddSingleton<MarkdownNotes>();
+builder.Services.AddSingleton<ImageStore>();
 
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));

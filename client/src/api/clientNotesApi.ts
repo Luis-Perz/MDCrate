@@ -51,6 +51,9 @@ export async function request<T>(path:string, options:RequestInit = {}): Promise
         ? withCsrfHeaders(options.headers)
         : { "Content-Type": "application/json", ...(options.headers as Record<string, string> | undefined) };
 
+    // The browser sets the type for uploads itself, with a boundary we can't know.
+    if (options.body instanceof FormData && headers instanceof Headers) headers.delete("Content-Type");
+
     const res = await fetch(path, {
         credentials: "same-origin",
         ...options,
