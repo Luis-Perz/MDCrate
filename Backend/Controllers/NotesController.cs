@@ -50,15 +50,15 @@ public class NotesController : ControllerBase
             query = query.Where(n => n.Tags.Any(nt => nt.Tag != null && nt.Tag.Name.ToLower() == tagLower));
         }
 
-        // 6.3: search stays case-insensitive. On SQLite, EF's Contains(q)
-        // already becomes LIKE '%q%' which is case-insensitive for ASCII, so
-        // only non-ASCII queries need extra care; matching on lowered strings
-        // would also work but changes nothing for typical use, so we keep
-        // Contains for readability.
+        // LIKE ignores case for A-Z on SQLite; Contains() does not.
         if (!string.IsNullOrWhiteSpace(q))
+        {
+            var escaped = q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            var pattern = $"%{escaped}%";
             query = query.Where(n =>
-                n.Title.Contains(q) ||
-                (n.Description != null && n.Description.Contains(q)));
+                EF.Functions.Like(n.Title, pattern, "\\") ||
+                (n.Description != null && EF.Functions.Like(n.Description, pattern, "\\")));
+        }
 
         var notes = await query
             .OrderByDescending(n => n.Modified)
@@ -82,10 +82,12 @@ public class NotesController : ControllerBase
         var note = await FindOwned(id, ct);
         if (note is null) return NotFound();
 
-        var content = "";
-        var path = _storage.SafePath(note.FileName);
-        if (path is not null && System.IO.File.Exists(path))
-            content = await _storage.ReadAsync(path, ct);
+        // Report a missing file. Showing it as empty risks someone saving over it.
+        var path = _storage.FullPath(note.FileName);
+        if (!System.IO.File.Exists(path))
+            return Problem("This note's file is missing from the storage folder.", statusCode: 500);
+
+        var content = await _storage.ReadAsync(path, ct);
 
         return new NoteContentResponse(note.Id, note.Title, note.Description,
             note.Created, note.Modified,
@@ -116,8 +118,8 @@ public class NotesController : ControllerBase
             _db.Notes.Add(note);
             await _db.SaveChangesAsync(ct); // fills in note.Id
 
-            note.FileName = _storage.PathForId(note.Id);
-            await _storage.WriteAsync(note.FileName, request.Content, ct);
+            note.FileName = _storage.FileNameForId(note.Id);
+            await _storage.WriteAsync(_storage.FullPath(note.FileName), request.Content, ct);
 
             await ApplyTagsAsync(note, request.Tags, ct);
             await _db.SaveChangesAsync(ct);
@@ -126,10 +128,10 @@ public class NotesController : ControllerBase
         }
         catch
         {
-            await transaction.RollbackAsync(ct);
+            // Not ct: cleanup has to run even if the browser disconnected.
+            await transaction.RollbackAsync(CancellationToken.None);
             // Rollback removed the DB row; remove the file if it was written.
-            var path = _storage.SafePath(note.FileName);
-            if (path is not null) _storage.Delete(path);
+            _storage.Delete(_storage.FullPath(note.FileName));
             throw;
         }
 
@@ -148,11 +150,7 @@ public class NotesController : ControllerBase
         note.Modified = DateTime.UtcNow;
 
         if (request.Content is not null)
-        {
-            var path = _storage.SafePath(note.FileName);
-            if (path is null) return BadRequest("Note file path is invalid.");
-            await _storage.WriteAsync(path, request.Content, ct);
-        }
+            await _storage.WriteAsync(_storage.FullPath(note.FileName), request.Content, ct);
 
         if (request.Tags is not null)
             await ApplyTagsAsync(note, request.Tags, ct);
@@ -168,11 +166,10 @@ public class NotesController : ControllerBase
         var note = await FindOwned(id, ct);
         if (note is null) return NotFound();
 
-        var path = _storage.SafePath(note.FileName);
-        if (path is not null) _storage.Delete(path);
-
+        // Row first: if the database fails, the note is still intact.
         _db.Notes.Remove(note);
         await _db.SaveChangesAsync(ct);
+        _storage.Delete(_storage.FullPath(note.FileName));
         return NoContent();
     }
 

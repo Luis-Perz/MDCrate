@@ -50,14 +50,10 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                 setError(null);
             })
             .catch((err) => {
-                // 7.1: show the server's message (or a readable fallback) instead
-                // of String(err), which renders the whole error object as garbage.
-                if (!signal?.aborted) {
-                    const serverMessage = err instanceof ApiError && err.messages.length > 0
-                        ? err.messages.join(" ")
-                        : "the server could not be reached";
-                    setError(serverMessage);
-                }
+                if (signal?.aborted) return;
+                if (!(err instanceof ApiError)) setError("the server could not be reached");
+                else if (err.status === 401) setError("your session has ended. Log in again.");
+                else setError(err.messages.join(" ") || `the server returned an error (${err.status})`);
             })
             .finally(() => {
                 if (!signal?.aborted) setLoading(false);
@@ -94,7 +90,9 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
             onNotesChanged();
         } catch (err) {
             console.error("Create failed:", err);
-            setFormError("Couldn't save the note. Your text is still here, so try again.");
+            setFormError(err instanceof ApiError && err.status === 401
+                ? "Your session has ended. Log in again in another tab, then save. Your text is still here."
+                : "Couldn't save the note. Your text is still here, so try again.");
         } finally {
             setSaving(false);
         }
@@ -158,18 +156,17 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                         rows={6}
                         aria-label="Note content"
                     />
+                    {formError && <p className="note-error" role="alert">{formError}</p>}
                     <div className="create-note-actions">
                         <button type="submit" disabled={saving}>
                             {saving ? "Saving…" : "Create note"}
                         </button>
-                        <button type="button" className="cancel-btn" onClick={() => setShowCreate(false)}>
+                        <button type="button" className="cancel-btn" onClick={() => { setShowCreate(false); setFormError(null); }}>
                             Cancel
                         </button>
                     </div>
                 </form>
             )}
-
-            {formError && <p className="note-error" role="alert">{formError}</p>}
 
             {deleteError && <p className="note-error" role="alert">{deleteError}</p>}
 

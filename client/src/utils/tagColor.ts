@@ -23,28 +23,25 @@ function hashTag(name: string): number {
     return hash >>> 0;
 }
 
+// Remembers each tag's color, so a tag looks the same everywhere it appears.
+const assigned = new Map<string, string>();
+
 export function tagColor(name: string): string {
-    const palette = [...PALETTE];
-    const primary = palette[hashTag(name) % palette.length];
+    const existing = assigned.get(name);
+    if (existing) return existing;
 
-    // If this tag collides with one already used this session, walk the
-    // palette until we find an unused color.
-    if (!usedColors.has(primary)) {
-        usedColors.add(primary);
-        return primary;
-    }
-
-    for (let offset = 1; offset < palette.length; offset++) {
-        const candidate = palette[(hashTag(name) + offset) % palette.length];
-        if (!usedColors.has(candidate)) {
-            usedColors.add(candidate);
-            return candidate;
+    // Start at the hashed color and take the first one no other tag is using.
+    const used = new Set(assigned.values());
+    const start = hashTag(name) % PALETTE.length;
+    let color = PALETTE[start];
+    for (let offset = 0; offset < PALETTE.length; offset++) {
+        const candidate = PALETTE[(start + offset) % PALETTE.length];
+        if (!used.has(candidate)) {
+            color = candidate;
+            break;
         }
     }
 
-    // More distinct tags than colors: fall back to the hashed pick.
-    return primary;
+    assigned.set(name, color);
+    return color;
 }
-
-// Remembers which colors have been handed out so simultaneous tags differ.
-const usedColors = new Set<string>();

@@ -66,7 +66,7 @@ export default function NotePage() {
         try {
             await NotesApi.update(noteId, {
                 title,
-                description: description || undefined,
+                description,
                 content,
                 tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
             });

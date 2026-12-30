@@ -31,3 +31,5 @@ appsettings.*.Local.json
 *.user
 *.suo
 .DS_Store
+# Database backups
+*.db.bak

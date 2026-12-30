@@ -51,7 +51,7 @@ public class AuthController : ControllerBase
             return Unauthorized();
 
         var user = await _userManager.FindByNameAsync(username);
-        if (user is null) return Unauthorized();
+        if (user is null) return Unauthorized("Invalid username or password.");
 
         var result = await _signInManager.PasswordSignInAsync(
             user, request.Password, isPersistent: false, lockoutOnFailure: true);
@@ -105,20 +105,19 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Account created", isAdmin = false });
     }
 
-    // 4.2: lets the frontend know whether to show the "Create an account"
-    // button. Anonymous, antiforgery-exempt (it runs on GETs with no session),
-    // and rate-limited like login since it's a public endpoint.
+    // Lets the frontend know whether to show the "Create an account" button.
+    // No rate limit: sharing the login limit would use up login attempts.
     [HttpGet("registration-status")]
     [AllowAnonymous]
-    [IgnoreAntiforgeryToken]
-    [EnableRateLimiting("login")]
     public IActionResult RegistrationStatus()
     {
         return Ok(new { allowed = _config.GetValue("Notes:AllowRegistration", false) });
     }
 
+    // No CSRF check, so logging out still works after the session has ended.
     [HttpPost("logout")]
     [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();

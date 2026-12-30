@@ -105,6 +105,9 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Fail at startup, not on the first note, if the storage folder isn't set.
+app.Services.GetRequiredService<MarkdownNotes>();
+
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var services = scope.ServiceProvider;
