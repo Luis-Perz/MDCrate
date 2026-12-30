@@ -63,10 +63,18 @@ export default function LoginPage() {
         }catch(err){
             console.error("Login failed:", err);
             const status = err instanceof ApiError ? err.status : 0;
+            // 7.1: surface the server's own message when it has one (e.g. the
+            // lockout notice) instead of a generic string, but never stringify
+            // the whole error object — that's what used to show up as garbage
+            // on the page.
+            const serverMessage = err instanceof ApiError && err.messages.length > 0
+                ? err.messages.join(" ")
+                : null;
             setError(
-                status === 401 ? "Wrong username or password, or the account is temporarily locked."
+                serverMessage
+                ?? (status === 401 ? "Wrong username or password."
                 : status === 429 ? "Too many attempts. Wait a few minutes and try again."
-                : "Couldn't reach the server. Try again.");
+                : "Couldn't reach the server. Try again."));
         }
     };
 

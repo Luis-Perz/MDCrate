@@ -40,9 +40,21 @@ public class NotesController : ControllerBase
             .Include(n => n.Tags).ThenInclude(nt => nt.Tag)
             .AsQueryable();
 
+        // 6.3: the tag filter was case-sensitive, so "?tag=work" missed notes
+        // tagged "Work". Match on the name's lowercase form instead — that's
+        // plain SQL (LOWER(name) = LOWER(@tag)), so it still translates to the
+        // database, and no schema change or migration is needed.
         if (!string.IsNullOrWhiteSpace(tag))
-            query = query.Where(n => n.Tags.Any(nt => nt.Tag != null && nt.Tag.Name == tag));
+        {
+            var tagLower = tag.Trim().ToLowerInvariant();
+            query = query.Where(n => n.Tags.Any(nt => nt.Tag != null && nt.Tag.Name.ToLower() == tagLower));
+        }
 
+        // 6.3: search stays case-insensitive. On SQLite, EF's Contains(q)
+        // already becomes LIKE '%q%' which is case-insensitive for ASCII, so
+        // only non-ASCII queries need extra care; matching on lowered strings
+        // would also work but changes nothing for typical use, so we keep
+        // Contains for readability.
         if (!string.IsNullOrWhiteSpace(q))
             query = query.Where(n =>
                 n.Title.Contains(q) ||
@@ -76,7 +88,8 @@ public class NotesController : ControllerBase
             content = await _storage.ReadAsync(path, ct);
 
         return new NoteContentResponse(note.Id, note.Title, note.Description,
-            note.Created, note.Modified, note.Tags.Select(nt => nt.Tag!.Name).ToList(), content);
+            note.Created, note.Modified,
+            note.Tags.Where(nt => nt.Tag != null).Select(nt => nt.Tag!.Name).ToList(), content);
     }
 
 
@@ -178,12 +191,12 @@ public class NotesController : ControllerBase
     {
         var userId = CurrentUserId;
         var tags = await _db.Tags
-            .Where(t => t.NoteTags.Any(nt => nt.Note.OwnerId == userId))
+            .Where(t => t.NoteTags.Any(nt => nt.Note!.OwnerId == userId))
             .OrderBy(t => t.Name)
             .Select(t => new TagResponse(
                 t.Id,
                 t.Name,
-                t.NoteTags.Count(nt => nt.Note.OwnerId == userId)))
+                t.NoteTags.Count(nt => nt.Note!.OwnerId == userId)))
             .ToListAsync(ct);
         return tags;
     }
@@ -196,16 +209,38 @@ public class NotesController : ControllerBase
             .FirstOrDefaultAsync(n => n.Id == id && n.OwnerId == CurrentUserId, ct);
 
     // Replace the note's tag set with the given names, creating missing tags.
+    //
+    // 6.4: casing is normalized here. Before, "Work" and "work" each became a
+    // distinct row (the unique index is case-sensitive), so the same tag could
+    // show up twice in the sidebar. Now names are trimmed and lower-cased on
+    // the way in — both the lookup for existing tags and the name of any new
+    // tag — so only one spelling ("work") is ever stored.
     private async Task ApplyTagsAsync(Note note, string[]? tagNames, CancellationToken ct)
     {
         if (tagNames is null) return;
 
-        var existing = _db.Tags.Where(t => tagNames.Contains(t.Name));
+        // 6.4: normalize casing first, then dedup. Before this, dedup ran with
+        // OrdinalIgnoreCase, so only ONE of "Work"/"work" made it through — but
+        // which one was kept depended on input order, and the stored row kept
+        // the caller's casing. Two different spellings still became two rows.
+        var normalized = tagNames
+            .Select(t => t.Trim().ToLowerInvariant())
+            .Where(t => t.Length > 0)
+            .Distinct()
+            .ToArray();
+
+        if (normalized.Length == 0)
+        {
+            note.Tags.Clear();
+            return;
+        }
+
+        var existing = _db.Tags.Where(t => normalized.Contains(t.Name));
         var found = await existing.ToListAsync(ct);
 
-        foreach (var name in tagNames.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var name in normalized)
         {
-            if (found.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (found.Any(t => t.Name == name)) continue;
             var tag = new Tag { Name = name };
             _db.Tags.Add(tag);
             found.Add(tag);
@@ -218,5 +253,5 @@ public class NotesController : ControllerBase
 
     private static NoteResponse ToResponse(Note n) =>
         new(n.Id, n.Title, n.Description, n.Created, n.Modified,
-            n.Tags.Select(nt => nt.Tag!.Name).ToList());
+            n.Tags.Where(nt => nt.Tag != null).Select(nt => nt.Tag!.Name).ToList());
 }

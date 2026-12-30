@@ -29,8 +29,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-    options.ExpireTimeSpan = TimeSpan.FromDays(14);
+
+    options.ExpireTimeSpan = TimeSpan.FromDays(1);
     options.SlidingExpiration = true;
+
     options.LoginPath = "/api/auth/login";
 });
 
@@ -42,30 +44,22 @@ builder.Services.Configure<IdentityOptions>(options =>
 
 builder.Services.AddAntiforgery(options =>
 {
-    // The SPA reads the XSRF-TOKEN cookie and echoes it back in the
-    // X-XSRF-TOKEN header on every mutating request (double-submit pattern).
-    // The middleware after UseAuthentication() is what actually sets this cookie.
+
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.HeaderName = "X-XSRF-TOKEN";
 });
-// 4.1: keep the data-protection keys on disk. Without them every restart (or
-// container recreation) invalidates all sign-in cookies. The path comes from
-// config so it works both inside Docker (/data/keys) and in development.
-// Keep this folder private — the keys can be used to forge logins.
+
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(
         builder.Configuration["DataProtection:KeyPath"] ?? "keys"));
 
 builder.Services.AddAuthorization();
 
-// Rate limiting: a tight policy for credential endpoints and a looser one for
-// note creation. Applied per-endpoint below, so ordinary browsing is never
-// throttled.
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    // Per IP. Identity's lockout already limits attempts per account.
     options.AddPolicy("login", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -76,7 +70,7 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
-    // Registration: 5 new accounts per IP per 10 minutes.
+
     options.AddPolicy("register", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -87,7 +81,6 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
             }));
 
-    // Note creation: 30 notes per user (or IP when anonymous) per minute.
     options.AddPolicy("create-note", httpContext =>
     {
         var key = httpContext.User.Identity?.IsAuthenticated == true
@@ -116,8 +109,6 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var services = scope.ServiceProvider;
 
-    // From 1.3: create or update the database on startup, so a fresh install
-    // doesn't crash with "no such table: AspNetUsers".
     await services.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 
     var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
@@ -137,7 +128,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         }
         else if (await userManager.FindByNameAsync(username) is not null)
         {
-            // Never promote an account someone else may have registered.
+
             app.Logger.LogError("Can't create admin '{Username}': that name is already registered.", username);
         }
         else

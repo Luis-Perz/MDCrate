@@ -47,10 +47,11 @@ public class AuthController : ControllerBase
     {
         // Ignore leading/trailing whitespace so "admin" and "admin " are the same account.
         var username = request.Username?.Trim();
+        if (string.IsNullOrEmpty(username))
+            return Unauthorized();
 
         var user = await _userManager.FindByNameAsync(username);
-        if (user is null)
-            return Unauthorized();
+        if (user is null) return Unauthorized();
 
         var result = await _signInManager.PasswordSignInAsync(
             user, request.Password, isPersistent: false, lockoutOnFailure: true);
@@ -77,11 +78,13 @@ public class AuthController : ControllerBase
                 new { errors = new[] { "Registration is turned off." } });
 
         var username = request.Username?.Trim();
+        if (string.IsNullOrEmpty(username))
+            return BadRequest(new { errors = new[] { "Username is required." } });
 
         // If the first-run admin exists, don't let anyone else create it or a
         // name that differs only by case ("Admin" vs "admin").
         if (AdminUsername is not null &&
-            username?.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase) == true)
+            username.Equals(AdminUsername, StringComparison.OrdinalIgnoreCase))
         {
             return BadRequest(new { errors = new[] { "That username is taken." } });
         }

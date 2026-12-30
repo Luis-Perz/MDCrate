@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { NotesApi, type Note } from "../api/clientNotesApi";
+import { NotesApi, ApiError, type Note } from "../api/clientNotesApi";
 import ConfirmDialog from "./ConfirmDialog";
 import { tagColor } from "../utils/tagColor";
 import { groupByDate, listDate } from "../utils/dateGroups";
@@ -50,7 +50,14 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                 setError(null);
             })
             .catch((err) => {
-                if (!signal?.aborted) setError(String(err));
+                // 7.1: show the server's message (or a readable fallback) instead
+                // of String(err), which renders the whole error object as garbage.
+                if (!signal?.aborted) {
+                    const serverMessage = err instanceof ApiError && err.messages.length > 0
+                        ? err.messages.join(" ")
+                        : "the server could not be reached";
+                    setError(serverMessage);
+                }
             })
             .finally(() => {
                 if (!signal?.aborted) setLoading(false);
