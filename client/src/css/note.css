@@ -1,0 +1,296 @@
+.note-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 100svh;
+}
+
+.note-page-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 24px;
+    background: var(--md-bg);
+    border-bottom: 1px solid var(--md-border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    /* Centered brand: back button on the left, title dead-center,
+       spacer on the right balancing the button's width. */
+}
+
+.note-page-title {
+    display: flex;
+    align-items: center;
+    /* Match the home page brand: 29px text, 10px gap. */
+    gap: 10px;
+    font-size: 29px;
+    letter-spacing: 0.2px;
+    margin: 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 60%;
+}
+
+/* Invisible spacer so the centered title isn't pushed off-center
+   by the back button on the left. */
+.note-page-header-spacer {
+    width: 120px;
+    flex-shrink: 0;
+}
+
+.note-page-logo {
+    /* Same size as the home page header logo. */
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+}
+
+.back-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--md-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--md-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.back-btn:hover {
+    border-color: var(--md-action);
+    color: var(--md-text-h);
+}
+
+.note-page-inner {
+    flex: 1;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.note-page-status {
+    padding: 24px;
+}
+
+/* --- View mode --- */
+.note-view {
+    background: #232527;
+    border: 1px solid var(--md-border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--md-shadow);
+}
+
+.note-view-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.note-view-title {
+    margin: 0;
+    font-size: 22px;
+    overflow-wrap: break-word;
+}
+
+.edit-btn {
+    height: 34px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 6px;
+    background: var(--md-action);
+    color: var(--md-text-h);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, transform 0.15s;
+}
+
+.edit-btn:hover {
+    background: var(--md-action-hover);
+    transform: translateY(-1px);
+}
+
+.note-view-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* Rendered Markdown styled like a sheet of paper: warm off-white,
+   dark ink text, soft sepia rules instead of the dark theme colors. */
+.note-content {
+    margin: 0;
+    padding: 20px 24px;
+    background: #ede7d3;
+    border: 1px solid #cfc5aa;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 160%;
+    color: #3a352b;
+    overflow-wrap: break-word;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.note-content h1,
+.note-content h2,
+.note-content h3,
+.note-content h4,
+.note-content h5,
+.note-content h6 {
+    color: #241f16;
+    margin: 1em 0 0.5em;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.note-content h1:first-child,
+.note-content h2:first-child,
+.note-content h3:first-child {
+    margin-top: 0;
+}
+
+.note-content h1 { font-size: 24px; }
+.note-content h2 { font-size: 20px; }
+.note-content h3 { font-size: 17px; }
+
+.note-content p {
+    margin: 0.75em 0;
+}
+
+.note-content a {
+    color: #2a5db0;
+    text-decoration: none;
+}
+
+.note-content a:hover {
+    color: #1d4a94;
+    text-decoration: underline;
+}
+
+.note-content ul,
+.note-content ol {
+    margin: 0.75em 0;
+    padding-left: 1.5em;
+}
+
+.note-content li {
+    margin: 0.25em 0;
+}
+
+.note-content blockquote {
+    margin: 0.75em 0;
+    padding: 0.5em 1em;
+    border-left: 3px solid #b9a878;
+    background: rgba(58, 53, 43, 0.06);
+    color: #57503f;
+}
+
+.note-content code {
+    background: rgba(58, 53, 43, 0.09);
+    color: #241f16;
+}
+
+.note-content pre {
+    background: #e3dcc5;
+    border: 1px solid #cfc5aa;
+    border-radius: 6px;
+    padding: 12px;
+    overflow-x: auto;
+}
+
+.note-content pre code {
+    background: none;
+    padding: 0;
+    color: #241f16;
+}
+
+.note-content hr {
+    border: none;
+    border-top: 1px solid #cfc5aa;
+    margin: 1.5em 0;
+}
+
+.note-content table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0.75em 0;
+}
+
+.note-content th,
+.note-content td {
+    border: 1px solid #cfc5aa;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.note-content th {
+    background: #e3dcc5;
+    color: #241f16;
+    font-weight: 600;
+}
+
+@media (max-width: 720px) {
+    .note-page-header {
+        padding: 12px 16px;
+        gap: 12px;
+    }
+
+    .note-page-title {
+        font-size: 27px;
+        max-width: 50%;
+    }
+
+    .note-page-header-spacer {
+        width: 100px;
+    }
+
+    .note-page-inner {
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .note-view {
+        padding: 16px 14px;
+    }
+
+    .note-view-header {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .note-view-title {
+        font-size: 18px;
+    }
+
+    .note-view-meta {
+        gap: 8px;
+    }
+
+    .note-date {
+        font-size: 11px;
+    }
+
+    .note-content {
+        padding: 12px 14px;
+        font-size: 13px;
+    }
+}

@@ -1,0 +1,127 @@
+:root {
+  /* --- Surfaces --- */
+  --md-bg: #2b2d2f;
+  --md-surface: #181b23;
+  --md-surface-2: #1f2330;
+  --md-surface-3: #252a38;
+  --md-border: #2c3140;
+
+  /* --- Text --- */
+  --md-text: #c9cdd6;
+  --md-text-h: #f0f2f6;
+  --md-text-muted: #7d8494;
+
+  /* --- Accent (blue) --- */
+  --md-accent: #7aa2f7;
+  --md-accent-hover: #8fb3ff;
+  --md-accent-dim: rgba(122, 162, 247, 0.15);
+
+  /* --- Action (yellow/gold) --- */
+  --md-action: #c69c25;
+  --md-action-hover: #d4ab33;
+  --md-action-dim: rgba(198, 156, 37, 0.15);
+
+  /* --- Danger (red) --- */
+  --md-danger: #f7768e;
+  --md-danger-hover: #e05a73;
+  --md-danger-dim: rgba(247, 118, 142, 0.15);
+
+  /* --- Misc --- */
+  --md-shadow: rgba(0, 0, 0, 0.35) 0 6px 16px;
+
+  --sans: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  font: 16px/150% var(--sans);
+  letter-spacing: 0.15px;
+  color-scheme: dark;
+  color: var(--md-text);
+  background: var(--md-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--heading);
+  font-weight: 600;
+  color: var(--md-text-h);
+  margin: 0;
+}
+
+h1 {
+  font-size: 28px;
+  letter-spacing: -0.5px;
+}
+
+h2 {
+  font-size: 18px;
+  line-height: 125%;
+}
+
+h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--md-text-muted);
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font-family: var(--sans);
+}
+
+input,
+textarea {
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--md-text-h);
+  background: var(--md-surface-2);
+  border: 1px solid var(--md-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--md-action);
+  box-shadow: 0 0 0 3px var(--md-action-dim);
+}
+
+code,
+pre {
+  font-family: var(--mono);
+}
+
+code {
+  font-size: 0.9em;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--md-surface-2);
+  color: var(--md-text-h);
+}

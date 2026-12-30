@@ -1,14 +1,30 @@
+# .NET build output
 bin/
 obj/
 /packages/
 riderModule.iml
-/_ReSharper.Caches/*.db
+/_ReSharper.Caches/
 
-
-#IDE
-.idea/
-
-#SQLite 
+# SQLite databases (contain real user accounts)
 *.db
 *.db-shm
 *.db-wal
+
+# User notes: replace with your real storage folder
+/Backend/notes/
+
+# Frontend build output and dependencies
+node_modules/
+dist/
+
+# Secrets and local config
+.env
+appsettings.*.Local.json
+
+# IDE
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store

@@ -1,0 +1,313 @@
+/* --- List panel: flat rows grouped under date headings --- */
+.note-list {
+    flex: 1;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.note-status {
+    color: var(--md-text-muted);
+    padding: 12px 0;
+}
+
+.note-error {
+    color: var(--md-danger);
+}
+
+.note-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.note-group-label {
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0.2px;
+    color: var(--md-text-muted);
+    margin: 0 0 6px;
+    font-family: var(--sans);
+    padding-bottom: 6px;
+    border-bottom: 2px solid #ffffff;
+}
+
+.note-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.note-rows .note-row {
+    border-bottom: 0.5px solid #ffffff;
+}
+
+/* One flat row per note, separated by a hairline — no cards. */
+.note-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 4px;
+    transition: background 0.15s;
+}
+
+.note-row:hover {
+    background: #1f2123;
+    cursor: pointer;
+}
+
+.note-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.note-title {
+    margin: 0;
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.note-description {
+    color: var(--md-text-muted);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Tags and date sit together on the right, tags first. */
+.note-row-side {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    flex-shrink: 0;
+}
+
+.note-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.note-tag {
+    font-size: 12px;
+    background: none;
+    border: none;
+}
+
+.note-date {
+    font-size: 12px;
+    color: var(--md-text-muted);
+    flex-shrink: 0;
+    min-width: 52px;
+    text-align: right;
+}
+
+.note-delete {
+    border: none;
+    background: transparent;
+    color: var(--md-text-muted);
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+}
+
+.note-delete:hover {
+    color: var(--md-danger);
+    background: var(--md-surface-3);
+}
+
+/* --- Create form --- */
+.create-note-form{
+    background: #2b2d2f;
+    border: 1px solid var(--md-action);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--md-shadow);
+}
+
+.create-note-form input,
+.create-note-form textarea {
+    background: #1f2123;
+    border: 1px solid var(--md-border);
+    color: var(--md-text-h);
+    width: 100%;
+}
+
+.create-note-form textarea {
+    resize: vertical;
+    font-family: var(--mono);
+    line-height: 150%;
+}
+
+/* Focus: gold ring from the theme, not the browser's blue. */
+.create-note-form input:focus,
+.create-note-form textarea:focus {
+    outline: none;
+    border-color: var(--md-action);
+    box-shadow: 0 0 0 3px var(--md-action-dim);
+}
+
+/* Kill the browser's blue autofill tint on saved values. */
+.create-note-form input:-webkit-autofill,
+.create-note-form input:-webkit-autofill:hover,
+.create-note-form input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--md-text-h);
+    -webkit-box-shadow: 0 0 0 1000px var(--md-surface-2) inset;
+    caret-color: var(--md-text-h);
+    transition: background-color 9999s ease-in-out 0s;
+}
+
+.create-note-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.create-note-actions button[type="submit"] {
+    height: 34px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 6px;
+    background: var(--md-action);
+    color: var(--md-text-h);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.create-note-actions button[type="submit"]:hover:not(:disabled) {
+    background: var(--md-action-hover);
+}
+
+.create-note-actions button[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.cancel-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--md-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--md-text-muted);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.cancel-btn:hover {
+    border-color: var(--md-action);
+    color: var(--md-text-h);
+}
+
+/* Narrow screens: title + delete on the first line, tags/date below.
+   The date tucks into the top-right corner like the phone screenshot. */
+@media (max-width: 720px) {
+    .note-row {
+        flex-wrap: wrap;
+        gap: 6px 12px;
+    }
+
+    .note-row-main {
+        flex: 1;
+        min-width: 0;
+        order: 1;
+    }
+
+    .note-row-side {
+        order: 3;
+        flex-basis: 100%;
+        justify-content: flex-start;
+        gap: 12px;
+    }
+
+    .note-date {
+        order: 0;
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .note-delete {
+        order: 4;
+        margin-left: auto;
+    }
+}/* --- Delete confirmation dialog --- */
+.confirm-dialog {
+    background: var(--md-surface);
+    color: var(--md-text-h);
+    border: 1px solid var(--md-action);
+    border-radius: 10px;
+    padding: 22px;
+    max-width: 400px;
+    width: calc(100% - 48px);
+    box-shadow: var(--md-shadow);
+}
+
+.confirm-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.confirm-dialog-title {
+    margin: 0 0 10px;
+    font-size: 17px;
+}
+
+.confirm-dialog-message {
+    color: var(--md-text-muted);
+    font-size: 14px;
+    line-height: 150%;
+}
+
+.confirm-dialog-message p {
+    margin: 0;
+}
+
+.confirm-dialog-message strong {
+    color: var(--md-text-h);
+    overflow-wrap: anywhere;
+}
+
+.confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.confirm-dialog-danger {
+    height: 34px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 6px;
+    background: var(--md-danger);
+    color: var(--md-text-h);
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s;
+}
+
+.confirm-dialog-danger:hover:not(:disabled) {
+    filter: brightness(1.15);
+}
+
+.confirm-dialog-danger:disabled,
+.confirm-dialog-actions .cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
