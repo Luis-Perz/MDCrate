@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { useNavigate, useParams } from "react-router";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { NotesApi, type NoteContent } from "../api/clientNotesApi";
+import { NotesApi, ApiError, type NoteContent } from "../api/clientNotesApi";
+import ConfirmDialog from "../components/ConfirmDialog";
+import UnsavedChangesGuard from "../components/UnsavedChangesGuard";
 import { tagColor } from "../utils/tagColor";
 import { usePageTitle } from "../usePageTitle";
 import "../css/note.css";
@@ -23,6 +25,14 @@ export default function NotePage() {
     const [tags, setTags] = useState("");
     const [content, setContent] = useState("");
     const [saving, setSaving] = useState(false);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+    const dirty = editing && note !== null && (
+        title !== note.title ||
+        description !== (note.description ?? "") ||
+        tags !== note.tags.join(", ") ||
+        content !== note.content
+    );
 
     const loadNote = useCallback(() => {
         setLoading(true);
@@ -48,7 +58,14 @@ export default function NotePage() {
         setDescription(note.description ?? "");
         setTags(note.tags.join(", "));
         setContent(note.content);
+        setError(null);
         setEditing(true);
+    };
+
+    const stopEditing = () => {
+        setConfirmDiscard(false);
+        setError(null);
+        setEditing(false);
     };
 
     const renderedMarkdown = useMemo(() => {
@@ -74,7 +91,9 @@ export default function NotePage() {
             loadNote();
         } catch (err) {
             console.error("Save failed:", err);
-            setError("Failed to save note.");
+            setError(err instanceof ApiError && err.status === 401
+                ? "Your session has ended. Log in again in another tab, then save. Your text is still here."
+                : "Couldn't save the note. Your text is still here, so try again.");
         } finally {
             setSaving(false);
         }
@@ -108,7 +127,7 @@ export default function NotePage() {
                 </button>
                 <h1 className="note-page-title">
                     <img src="/MD.png" alt="" className="note-page-logo" />
-                    {editing ? "Editing note" : note.title}
+                    <span className="note-page-title-text">{editing ? "Editing note" : note.title}</span>
                 </h1>
                 {/* Spacer balances the back button so the title stays centered. */}
                 <div className="note-page-header-spacer" aria-hidden="true" />
@@ -154,7 +173,7 @@ export default function NotePage() {
                             <button type="submit" disabled={saving}>
                                 {saving ? "Saving…" : "Save changes"}
                             </button>
-                            <button type="button" className="cancel-btn" onClick={() => setEditing(false)}>
+                            <button type="button" className="cancel-btn" onClick={() => (dirty ? setConfirmDiscard(true) : stopEditing())}>
                                 Cancel
                             </button>
                         </div>
@@ -199,6 +218,18 @@ export default function NotePage() {
                         </div>
                 )}
             </main>
+
+            <UnsavedChangesGuard dirty={dirty} />
+            {confirmDiscard && (
+                <ConfirmDialog
+                    title="Discard changes?"
+                    message={<p>Your changes to this note haven't been saved.</p>}
+                    confirmLabel="Discard"
+                    cancelLabel="Keep editing"
+                    onConfirm={stopEditing}
+                    onCancel={() => setConfirmDiscard(false)}
+                />
+            )}
         </div>
     );
 }

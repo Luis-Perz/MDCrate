@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { NotesApi, ApiError, type Note } from "../api/clientNotesApi";
 import ConfirmDialog from "./ConfirmDialog";
+import UnsavedChangesGuard from "./UnsavedChangesGuard";
 import { tagColor } from "../utils/tagColor";
 import { groupByDate, listDate } from "../utils/dateGroups";
 import "../css/note-list.css";
@@ -220,6 +221,8 @@ export default function NoteList({ search, activeTag, createSignal, onNotesChang
                     </div>
                 ))
             )}
+
+            <UnsavedChangesGuard dirty={showCreate && [title, description, tags, content].some((v) => v.trim() !== "")} />
 
             {pendingDelete && (
                 <ConfirmDialog

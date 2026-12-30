@@ -118,10 +118,19 @@
         font-size: 27px;
     }
 
-    /* Hamburger first, brand next; the top-bar search is hidden on phones —
-       the drawer carries its own "Search notes" box instead. */
-    .home-header-controls {
+    /* The drawer has its own search box, so only "New note" stays up here. */
+    .home-search {
         display: none;
+    }
+
+    .home-header-controls {
+        flex: none;
+        order: -1;
+    }
+
+    .new-note-btn {
+        padding: 0 10px;
+        font-size: 13px;
     }
 
     /* Hamburger on the right of the top bar, brand truly screen-centered:
@@ -138,5 +147,12 @@
 
     .home-header .hamburger-btn {
         margin-left: auto;
+    }
+}
+
+/* Small phones: shrink the brand so it doesn't touch the buttons. */
+@media (max-width: 380px) {
+    .home-brand {
+        font-size: 18px;
     }
 }

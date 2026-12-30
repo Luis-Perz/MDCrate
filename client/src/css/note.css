@@ -38,6 +38,12 @@
     max-width: 60%;
 }
 
+.note-page-title-text {
+    overflow: hidden;
+    line-height: 1.4; /* room for letters like g and y */
+    text-overflow: ellipsis;
+}
+
 /* Invisible spacer so the centered title isn't pushed off-center
    by the back button on the left. */
 .note-page-header-spacer {
@@ -104,10 +110,21 @@
     gap: 12px;
 }
 
+.note-view-header > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .note-view-title {
     margin: 0;
     font-size: 22px;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+/* The list cuts long descriptions short; the note itself shows all of it. */
+.note-view .note-description {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .edit-btn {
@@ -255,12 +272,15 @@
     }
 
     .note-page-title {
-        font-size: 27px;
-        max-width: 50%;
+        position: static;
+        transform: none;
+        flex: 1;
+        max-width: none;
+        font-size: 20px;
     }
 
     .note-page-header-spacer {
-        width: 100px;
+        display: none;
     }
 
     .note-page-inner {

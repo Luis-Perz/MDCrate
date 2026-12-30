@@ -50,15 +50,6 @@
     color: var(--md-text-muted);
 }
 
-.settings-notice {
-    padding: 10px 14px;
-    border: 1px solid var(--md-action);
-    border-radius: 8px;
-    background: var(--md-action-dim);
-    color: var(--md-text-h);
-    font-size: 14px;
-}
-
 .settings-card {
     background: var(--md-surface);
     border: 1px solid var(--md-border);

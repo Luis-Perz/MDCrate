@@ -5,6 +5,8 @@ interface ConfirmDialogProps {
     message: ReactNode;
     confirmLabel?: string;
     cancelLabel?: string;
+    /** Shown on the confirm button while busy. */
+    busyLabel?: string;
     /** True while the action is running, so buttons can be disabled. */
     busy?: boolean;
     onConfirm: () => void;
@@ -21,6 +23,7 @@ export default function ConfirmDialog({
     message,
     confirmLabel = "Delete",
     cancelLabel = "Cancel",
+    busyLabel = "Deleting…",
     busy = false,
     onConfirm,
     onCancel,
@@ -72,7 +75,7 @@ export default function ConfirmDialog({
                     onClick={onConfirm}
                     disabled={busy}
                 >
-                    {busy ? "Deleting…" : confirmLabel}
+                    {busy ? busyLabel : confirmLabel}
                 </button>
             </div>
         </dialog>

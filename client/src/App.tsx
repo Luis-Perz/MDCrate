@@ -1,24 +1,19 @@
 import LoginPage from "./pages/login";
-import Home from './pages/home'
-import NotePage from './pages/note'
-import Settings from './pages/settings'
-import {AuthCheck} from "./components/AuthCheck";
-import {BrowserRouter, Routes, Route} from "react-router";
+import Home from "./pages/home";
+import NotePage from "./pages/note";
+import Settings from "./pages/settings";
+import { AuthCheck } from "./components/AuthCheck";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 
-function App() {
+// A data router, because the unsaved-changes warning (useBlocker) needs one.
+const router = createBrowserRouter([
+    { path: "/", element: <LoginPage /> },
+    { path: "/home", element: <AuthCheck><Home /></AuthCheck> },
+    { path: "/notes/:id", element: <AuthCheck><NotePage /></AuthCheck> },
+    { path: "/settings", element: <AuthCheck><Settings /></AuthCheck> },
+    { path: "*", element: <Navigate to="/home" replace /> },
+]);
 
-  return (
-    <>
-        <BrowserRouter>
-            <Routes>
-                <Route path="/" element={<LoginPage />} />
-                <Route path="/home" element={<AuthCheck><Home /></AuthCheck>} />
-                <Route path="/notes/:id" element={<AuthCheck><NotePage /></AuthCheck>} />
-                <Route path="/settings" element={<AuthCheck><Settings /></AuthCheck>} />
-            </Routes>
-        </BrowserRouter>
-    </>
-  )
+export default function App() {
+    return <RouterProvider router={router} />;
 }
-
-export default App

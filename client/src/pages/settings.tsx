@@ -1,8 +1,15 @@
 import {useEffect, useState, type FormEvent} from "react";
-import {useNavigate, useSearchParams} from "react-router";
+import {useNavigate} from "react-router";
 import {authApi} from "../api/authApi";
+import {ApiError} from "../api/clientNotesApi";
 import {usePageTitle} from "../usePageTitle";
 import "../css/settings.css";
+
+const PASSWORD_RULES = "At least 10 characters, with an uppercase letter, a lowercase letter and a number.";
+
+// The server's own explanation when it sent one, otherwise the fallback.
+const errorText = (err: unknown, fallback: string) =>
+    err instanceof ApiError && err.messages.length > 0 ? err.messages.join(" ") : fallback;
 
 interface UserInfo {
     username: string;
@@ -11,7 +18,6 @@ interface UserInfo {
 
 export default function Settings() {
     const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
     const [me, setMe] = useState<UserInfo | null>(null);
 
     usePageTitle("Settings");
@@ -32,10 +38,6 @@ export default function Settings() {
     const [resetError, setResetError] = useState<string | null>(null);
     const [resetMessage, setResetMessage] = useState<string | null>(null);
     const [resetBusy, setResetBusy] = useState(false);
-
-    const notice = searchParams.get("reason") === "admin-only"
-        ? "That page is only available to the admin account."
-        : null;
 
     useEffect(() => {
         authApi.me()
@@ -72,7 +74,7 @@ export default function Settings() {
             setConfirmPassword("");
         } catch (err) {
             console.error("Change password failed:", err);
-            setPwError("Could not change password. Check your current password and try again.");
+            setPwError(errorText(err, "Could not change your password. Try again."));
         } finally {
             setPwBusy(false);
         }
@@ -97,7 +99,7 @@ export default function Settings() {
             setResetPassword("");
         } catch (err) {
             console.error("Reset failed:", err);
-            setResetError("Could not reset the password. The password must be at least 10 characters.");
+            setResetError(errorText(err, "Could not reset the password. Try again."));
         } finally {
             setResetBusy(false);
         }
@@ -115,8 +117,6 @@ export default function Settings() {
             </header>
 
             <main className="settings-main">
-                {notice && <p className="settings-notice">{notice}</p>}
-
                 {/* --- Change own password (all users) --- */}
                 <section className="settings-card">
                     <h2>Change password</h2>
@@ -156,6 +156,7 @@ export default function Settings() {
                             />
                         </label>
 
+                        <p className="settings-hint">{PASSWORD_RULES}</p>
                         {pwError && <p className="error">{pwError}</p>}
                         {pwMessage && <p className="success">{pwMessage}</p>}
 
@@ -170,7 +171,7 @@ export default function Settings() {
                     <section className="settings-card">
                         <h2>User accounts</h2>
                         <p className="settings-hint">
-                            Reset the password for any account except the admin.
+                            Reset the password for any account except the admin. {PASSWORD_RULES}
                         </p>
 
                         {usersError && <p className="error">{usersError}</p>}

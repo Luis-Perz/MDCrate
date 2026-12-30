@@ -187,11 +187,9 @@ app.Use(async (context, next) =>
 app.UseAuthorization();
 app.UseRateLimiter();
 
-// No blanket rate-limiting or antiforgery metadata here. Per-endpoint rules
-// (EnableRateLimiting / DisableAntiforgery attributes on the controller
-// actions) are what decide throttling and CSRF handling. The old code applied
-// a 5-per-5-minutes "login" policy to every endpoint via MapControllers(),
-// which is what returned 429 on /api/notes while just browsing.
+// Rate limits are set per endpoint with [EnableRateLimiting], so ordinary
+// browsing isn't throttled. CSRF checks apply to every POST, PUT and DELETE
+// unless an action opts out with [IgnoreAntiforgeryToken].
 app.MapControllers();
 
 if (!app.Environment.IsDevelopment() && Directory.Exists(clientPath))

@@ -1,6 +1,9 @@
 @MDCrate_HostAddress = http://localhost:5053
 
-GET {{MDCrate_HostAddress}}/weatherforecast/
+### Is sign-up turned on?
+GET {{MDCrate_HostAddress}}/api/auth/registration-status
 Accept: application/json
 
-###
+### Who am I? Returns 401 when signed out.
+GET {{MDCrate_HostAddress}}/api/auth/me
+Accept: application/json
