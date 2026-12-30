@@ -240,6 +240,11 @@
     color: #241f16;
 }
 
+.note-content img {
+    max-width: 100%;
+    height: auto;
+}
+
 .note-content hr {
     border: none;
     border-top: 1px solid #cfc5aa;
