@@ -5,42 +5,50 @@
     min-height: 100svh;
 }
 
+/* Top bar: brand on the left, search + New note on the right —
+   one full-width header like the mockup, sidebar starts below it. */
 .home-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 16px;
-    flex-wrap: wrap;
-    padding: 14px 24px;
-    background: var(--md-surface);
+    padding: 12px 20px;
+    background: var(--md-bg);
     border-bottom: 1px solid var(--md-border);
     position: sticky;
     top: 0;
     z-index: 10;
 }
 
-.home-title {
+.home-brand {
     display: flex;
     align-items: center;
     gap: 10px;
     margin: 0;
+    font-size: 29px;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
 }
 
-.home-logo {
-    width: 32px;
-    height: 32px;
+.home-brand-logo {
+    width: 30px;
+    height: 30px;
 }
 
 .home-header-controls {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
 }
 
 .home-search {
-    width: 260px;
+    width: 380px;
     max-width: 50vw;
-    background: var(--md-surface-2);
+    background: #1f2123;
+    border: 1px solid var(--md-border);
+    border-radius: 6px;
+    padding: 8px 10px;
 }
 
 .new-note-btn {
@@ -68,8 +76,67 @@
     gap: 0;
 }
 
+/* --- Hamburger menu (mobile only) --- */
+.hamburger-btn {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.hamburger-btn:hover {
+    background: var(--md-surface-2);
+}
+
+.hamburger-bar {
+    display: block;
+    width: 100%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--md-text-h);
+}
+
 @media (max-width: 720px) {
-    .home-main {
-        flex-direction: column;
+    .hamburger-btn {
+        display: flex;
+    }
+
+    .home-header {
+        gap: 10px;
+        padding: 10px 14px;
+    }
+
+    .home-brand {
+        font-size: 27px;
+    }
+
+    /* Hamburger first, brand next; the top-bar search is hidden on phones —
+       the drawer carries its own "Search notes" box instead. */
+    .home-header-controls {
+        display: none;
+    }
+
+    /* Hamburger on the right of the top bar, brand truly screen-centered:
+       the brand is absolutely centered within the sticky header (which is
+       already a positioning context), and the hamburger is pushed right
+       with margin-left: auto. */
+    .home-header .home-brand {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        flex-shrink: 0;
+    }
+
+    .home-header .hamburger-btn {
+        margin-left: auto;
     }
 }

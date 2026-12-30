@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import { NotesApi, type Note } from "../api/clientNotesApi";
+import ConfirmDialog from "./ConfirmDialog";
 import { tagColor } from "../utils/tagColor";
+import { groupByDate, listDate } from "../utils/dateGroups";
 import "../css/note-list.css";
 
 interface NoteListProps {
     search: string;
     activeTag: string | null;
     createSignal: number;
+    /** Tells the page that notes changed, so the sidebar can refresh. */
+    onNotesChanged: () => void;
 }
 
-export default function NoteList({ search, activeTag, createSignal }: NoteListProps) {
+export default function NoteList({ search, activeTag, createSignal, onNotesChanged }: NoteListProps) {
+    const navigate = useNavigate();
     const [notes, setNotes] = useState<Note[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -21,16 +27,28 @@ export default function NoteList({ search, activeTag, createSignal }: NoteListPr
     const [content, setContent] = useState("");
     const [saving, setSaving] = useState(false);
 
+    // Note pending deletion, shown in the confirm dialog.
+    const [pendingDelete, setPendingDelete] = useState<Note | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // Wait for typing to pause before hitting the API, so each keystroke
+    // doesn't fire its own request.
+    const [debouncedSearch, setDebouncedSearch] = useState(search);
+    useEffect(() => {
+        const timer = setTimeout(() => setDebouncedSearch(search), 300);
+        return () => clearTimeout(timer);
+    }, [search]);
+
     const loadNotes = useCallback(() => {
         setLoading(true);
-        NotesApi.list(activeTag ?? undefined, search || undefined)
+        NotesApi.list(activeTag ?? undefined, debouncedSearch || undefined)
             .then((data) => {
                 setNotes(data);
                 setError(null);
             })
             .catch((err) => setError(String(err)))
             .finally(() => setLoading(false));
-    }, [activeTag, search]);
+    }, [activeTag, debouncedSearch]);
 
     useEffect(() => {
         loadNotes();
@@ -56,6 +74,7 @@ export default function NoteList({ search, activeTag, createSignal }: NoteListPr
             setTags("");
             setContent("");
             loadNotes();
+            onNotesChanged();
         } catch (err) {
             console.error("Create failed:", err);
             setError("Failed to create note.");
@@ -64,19 +83,26 @@ export default function NoteList({ search, activeTag, createSignal }: NoteListPr
         }
     };
 
-    const deleteNote = async (id: number) => {
-        if (!confirm("Delete this note? This cannot be undone.")) return;
+    const deleteNote = async () => {
+        if (!pendingDelete) return;
+        setDeleting(true);
         try {
-            await NotesApi.remove(id);
-            setNotes((prev) => prev.filter((n) => n.id !== id));
+            await NotesApi.remove(pendingDelete.id);
+            setNotes((prev) => prev.filter((n) => n.id !== pendingDelete.id));
+            setPendingDelete(null);
+            onNotesChanged();
         } catch (err) {
             console.error("Delete failed:", err);
             setError("Failed to delete note.");
+        } finally {
+            setDeleting(false);
         }
     };
 
     if (loading) return <p className="note-status">Loading…</p>;
     if (error) return <p className="note-status note-error">Failed to load notes: {error}</p>;
+
+    const groups = groupByDate(notes, (n) => new Date(n.modified));
 
     return (
         <section className="note-list">
@@ -131,36 +157,63 @@ export default function NoteList({ search, activeTag, createSignal }: NoteListPr
                         : "No notes yet — create your first one!"}
                 </p>
             ) : (
-                <ul className="note-cards">
-                    {notes.map((note) => (
-                        <li key={note.id} className="note-card">
-                            <div className="note-card-header">
-                                <h2 className="note-title">{note.title}</h2>
-                                <button
-                                    className="note-delete"
-                                    onClick={() => deleteNote(note.id)}
-                                    aria-label={`Delete ${note.title}`}
-                                    title="Delete note"
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                            {note.description && (
-                                <p className="note-description">{note.description}</p>
-                            )}
-                            <div className="note-card-footer">
-                                <div className="note-tags">
-                                    {note.tags.map((tag) => (
-                                        <span key={tag} className="note-tag" style={{ color: tagColor(tag) }}>{tag}</span>
-                                    ))}
-                                </div>
-                                <span className="note-date">
-                                    {new Date(note.modified).toLocaleString()}
-                                </span>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                groups.map((group) => (
+                    <div key={group.label} className="note-group">
+                        <h3 className="note-group-label">{group.label}</h3>
+                        <ul className="note-rows">
+                            {group.items.map((note) => (
+                                <li key={note.id} className="note-row" onClick={() => navigate(`/notes/${note.id}`)}>
+                                    <div className="note-row-main">
+                                        <h2 className="note-title">{note.title}</h2>
+                                        {note.description && (
+                                            <p className="note-description">{note.description}</p>
+                                        )}
+                                    </div>
+                                    <div className="note-row-side">
+                                        <div className="note-tags">
+                                            {note.tags.map((tag) => (
+                                                <span key={tag} className="note-tag" style={{ color: tagColor(tag) }}>{tag}</span>
+                                            ))}
+                                        </div>
+                                        <span className="note-date">{listDate(note.modified)}</span>
+                                    </div>
+                                    <button
+                                        className="note-delete"
+                                        onClick={(e) => { e.stopPropagation(); setPendingDelete(note); }}
+                                        aria-label={`Delete ${note.title}`}
+                                        title="Delete note"
+                                    >
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="M3 6h18" />
+                                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                            <path d="M10 11v6" />
+                                            <path d="M14 11v6" />
+                                        </svg>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))
+            )}
+
+            {pendingDelete && (
+                <ConfirmDialog
+                    title="Delete note"
+                    message={
+                        <>
+                            <p>
+                                Delete <strong>&ldquo;{pendingDelete.title}&rdquo;</strong>? This cannot be undone.
+                            </p>
+                        </>
+                    }
+                    confirmLabel="Delete note"
+                    busy={deleting}
+                    onConfirm={deleteNote}
+                    onCancel={() => { if (!deleting) setPendingDelete(null); }}
+                />
             )}
         </section>
     );
