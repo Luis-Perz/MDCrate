@@ -252,8 +252,11 @@
 }
 
 .note-content table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
     border-collapse: collapse;
-    width: 100%;
     margin: 0.75em 0;
 }
 
